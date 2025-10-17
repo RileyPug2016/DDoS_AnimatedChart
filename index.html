@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animated DDoS Attacks Chart</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            padding-top: 51.66%; /* 387 / 749 = 0.5166 */
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.5rem;
+            background-color: white;
+        }
+    </style>
+     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <h1 class="text-xl md:text-2xl font-bold text-gray-800 mb-2">Largest known DDoS attacks</h1>
+            <!-- Legend --><div class="flex flex-wrap gap-x-6 gap-y-2 mb-4 text-sm text-gray-600">
+                <div class="flex items-center">
+                    <span class="w-3 h-3 rounded-full bg-red-500 mr-2"></span> bits/second
+                </div>
+                <div class="flex items-center">
+                    <span class="w-3 h-3 block bg-blue-500 mr-2" style="clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);"></span> packets/second
+                </div>
+                <div class="flex items-center">
+                    <span class="w-3 h-3 block bg-green-500 mr-2" style="clip-path: polygon(50% 0%, 0% 100%, 100% 100%);"></span> requests/second
+                </div>
+            </div>
+            <!-- Scalable Container for Canvas --><div id="canvas-parent" class="w-full" style="max-width: 749px; margin: auto;">
+                 <div class="chart-container shadow-inner bg-gray-50 rounded-lg">
+                    <canvas id="chartCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('chartCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Base dimensions for all calculations
+        const baseWidth = 749;
+        const baseHeight = 387;
+
+        let animationFrameId;
+        
+        // Define the plot area and a helper function to map years to X coordinates
+        const plotArea = { startX: 60, endX: 700 };
+        plotArea.width = plotArea.endX - plotArea.startX;
+        const yearToX = (year) => plotArea.startX + ((year - 2010) / 15) * plotArea.width;
+
+
+        // Data points with years, updated for better visual separation.
+        const chartData = {
+            requests: { // Green
+                color: 'rgb(34, 197, 94)',
+                points: [
+                    { year: 2010.5, y: 325, label: '600 krps', size: 6, shape: 'triangle' },
+                    { year: 2012.5, y: 295, label: '1.5 Mrps', size: 6, shape: 'triangle' },
+                    { year: 2014,   y: 265, label: '2.3 Mrps', size: 6, shape: 'triangle' },
+                    { year: 2015,   y: 245, label: '2.72 Mrps', size: 6, shape: 'triangle' },
+                    { year: 2019.5, y: 205, label: '6 Mrps', size: 6, shape: 'triangle' },
+                    { year: 2022.5, y: 175, label: '26 Mrps', size: 6, shape: 'triangle' },
+                    { year: 2022.7, y: 160, label: '46 Mrps', size: 6, shape: 'triangle' },
+                    { year: 2023.1, y: 140, label: '71 Mrps', size: 6, shape: 'triangle' },
+                    { year: 2023.6, y: 55,  label: '398 Mrps', size: 7, shape: 'triangle' },
+                ]
+            },
+            bits: { // Red
+                color: 'rgb(239, 68, 68)',
+                points: [
+                    { year: 2012,   y: 370, label: '100 Gbps', size: 6, shape: 'circle' },
+                    { year: 2013,   y: 360, label: '309 Gbps', size: 6, shape: 'circle' },
+                    { year: 2014.2, y: 350, label: '400 Gbps', size: 6, shape: 'circle' },
+                    { year: 2016,   y: 325, label: '623 Gbps', size: 6, shape: 'circle' },
+                    { year: 2020,   y: 240, label: '2.54 Tbps', size: 6, shape: 'circle' },
+                    { year: 2021.8, y: 210, label: '3.47 Tbps', size: 6, shape: 'circle' },
+                    { year: 2023.8, y: 220, label: '2.9 Tbps', size: 6, shape: 'circle' },
+                ]
+            },
+            packets: { // Blue
+                color: 'rgb(59, 130, 246)',
+                points: [
+                    { year: 2011.8, y: 345, label: '50 Mpps', size: 6, shape: 'square' },
+                    { year: 2013.2, y: 330, label: '150 Mpps', size: 6, shape: 'square' },
+                    { year: 2014.5, y: 305, label: '230 Mpps', size: 6, shape: 'square' },
+                    { year: 2016.5, y: 235, label: '445 Mpps', size: 6, shape: 'square' },
+                    { year: 2018.2, y: 185, label: '550 Mpps', size: 6, shape: 'square' },
+                    { year: 2019.8, y: 115, label: '652 Mpps', size: 6, shape: 'square' },
+                    { year: 2023.8, y: 75,  label: '850 Mpps', size: 6, shape: 'square' }
+                ]
+            }
+        };
+        
+        // Cache for pre-calculated spline points to improve performance
+        const splineCache = {};
+
+        function getSplinePoints(dataPoints, scale) {
+            const points = dataPoints.map(p => ({ x: yearToX(p.year) * scale, y: p.y * scale }));
+            const splinePoints = [];
+            const subdivisions = 10; // Subdivisions per curve segment for smoothness
+
+            if (points.length < 2) return points;
+
+            for (let i = 0; i < points.length - 1; i++) {
+                const p0 = (i > 0) ? points[i - 1] : points[i];
+                const p1 = points[i];
+                const p2 = points[i + 1];
+                const p3 = (i < points.length - 2) ? points[i + 2] : p2;
+
+                for (let j = 0; j <= subdivisions; j++) {
+                    const t = j / subdivisions;
+                    const t2 = t * t;
+                    const t3 = t2 * t;
+
+                    const x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+                    const y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+                    
+                    if (splinePoints.length === 0 || splinePoints[splinePoints.length - 1].x !== x || splinePoints[splinePoints.length - 1].y !== y) {
+                        splinePoints.push({ x, y });
+                    }
+                }
+            }
+            return splinePoints;
+        }
+
+        function drawGrid(scale) {
+            ctx.save();
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            const margin = { top: 40 * scale, right: 20 * scale, bottom: 40 * scale, left: 60 * scale };
+            const chartHeight = canvas.height - margin.top - margin.bottom;
+
+            for(let i = 0; i < 6; i++) {
+                const y = margin.top + (i/5) * chartHeight;
+                ctx.beginPath();
+                ctx.moveTo(margin.left, y);
+                ctx.lineTo(canvas.width - margin.right, y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawAxes(scale) {
+            ctx.save();
+            ctx.strokeStyle = '#d1d5db';
+            ctx.lineWidth = 1;
+            ctx.font = `${12 * scale}px Roboto`;
+            ctx.fillStyle = '#6b7280';
+
+            const margin = { top: 40 * scale, right: 20 * scale, bottom: 40 * scale, left: 60 * scale };
+
+            ctx.beginPath();
+            ctx.moveTo(margin.left, canvas.height - margin.bottom);
+            ctx.lineTo(canvas.width - margin.right, canvas.height - margin.bottom);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(margin.left, margin.top);
+            ctx.lineTo(margin.left, canvas.height - margin.bottom);
+            ctx.stroke();
+
+            const years = [2010, 2015, 2020, 2025];
+            years.forEach((year) => {
+                const x = yearToX(year) * scale;
+                ctx.fillText(year, x - (15 * scale), canvas.height - margin.bottom + (20 * scale));
+            });
+            ctx.restore();
+        }
+
+        function drawPoint(point, scale, alpha = 1) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const x = yearToX(point.year) * scale;
+            const y = point.y * scale;
+            const size = point.size * scale;
+            ctx.fillStyle = point.color;
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2 * scale;
+            
+            ctx.beginPath();
+            if (point.shape === 'circle') {
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+            } else if (point.shape === 'square') {
+                ctx.rect(x - size, y - size, size * 2, size * 2);
+            } else if (point.shape === 'triangle') {
+                ctx.moveTo(x, y - size);
+                ctx.lineTo(x - size, y + size);
+                ctx.lineTo(x + size, y + size);
+                ctx.closePath();
+            }
+            ctx.fill();
+            ctx.stroke();
+
+            if (point.label) {
+                ctx.font = `bold ${11 * scale}px Inter`;
+                ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+                const textX = x + (12 * scale);
+                const textY = y - (4 * scale);
+                ctx.fillText(point.label, textX, textY);
+            }
+            ctx.restore();
+        }
+
+        function drawCurve(series, seriesKey, progress, scale) {
+            if (!splineCache[seriesKey] || splineCache[seriesKey].scale !== scale) {
+                 splineCache[seriesKey] = {
+                    points: getSplinePoints(series.points, scale),
+                    scale: scale
+                };
+            }
+            const splinePoints = splineCache[seriesKey].points;
+
+            if (splinePoints.length < 2) return;
+
+            const pointsToDraw = Math.ceil(progress * splinePoints.length);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.lineWidth = 2.5 * scale;
+            ctx.strokeStyle = `rgba(${series.color.match(/\d+/g).join(',')}, 0.8)`;
+            
+            ctx.moveTo(splinePoints[0].x, splinePoints[0].y);
+            for (let i = 1; i < pointsToDraw; i++) {
+                ctx.lineTo(splinePoints[i].x, splinePoints[i].y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function animate(startTime, onComplete) {
+            const now = Date.now();
+            const elapsed = now - startTime;
+            const duration = 6500;
+            const progress = Math.min(elapsed / duration, 1);
+
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const scale = rect.width / baseWidth;
+
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid(scale);
+            drawAxes(scale);
+            
+            const phase1End = 0.33, phase2End = 0.66, phase3End = 1.0;
+
+            const animateSeries = (series, seriesKey, phaseStart, phaseEnd) => {
+                if(progress > phaseStart){
+                    const phaseProgress = Math.min((progress - phaseStart) / (phaseEnd - phaseStart), 1);
+                    drawCurve(series, seriesKey, phaseProgress, scale);
+                    series.points.forEach(p => {
+                        const seriesMinYear = series.points[0].year;
+                        const seriesMaxYear = series.points[series.points.length - 1].year;
+                        const pointYearProgress = (p.year - seriesMinYear) / (seriesMaxYear - seriesMinYear);
+
+                        if (phaseProgress >= pointYearProgress) {
+                            const fadeIn = Math.min((phaseProgress - pointYearProgress) * 8, 1);
+                            drawPoint({ ...p, color: series.color }, scale, fadeIn);
+                        }
+                    });
+                }
+            };
+            
+            animateSeries(chartData.requests, 'requests', 0, phase1End);
+            animateSeries(chartData.bits, 'bits', phase1End, phase2End);
+            animateSeries(chartData.packets, 'packets', phase2End, phase3End);
+
+            if (progress < 1) {
+                animationFrameId = requestAnimationFrame(() => animate(startTime, onComplete));
+            } else {
+                if (onComplete) {
+                    onComplete();
+                }
+            }
+        }
+        
+        function startAnimationLoop() {
+            let loopCount = 0;
+            const maxLoops = 3;
+
+            function runLoop() {
+                if (loopCount >= maxLoops) {
+                    return; // Stop after 3 loops
+                }
+
+                // Clear cache for the new animation run
+                Object.keys(splineCache).forEach(key => delete splineCache[key]);
+                
+                animate(Date.now(), () => {
+                    loopCount++;
+                    setTimeout(runLoop, 10000); // Pause for 10 seconds before next loop
+                });
+            }
+            runLoop();
+        }
+
+        function handleResize() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            startAnimationLoop();
+        }
+
+        window.addEventListener('load', startAnimationLoop);
+        window.addEventListener('resize', handleResize);
+    </script>
+
+</body>
+</html>
+
